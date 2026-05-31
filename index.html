@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRUSTA 매출 엔진 — 설계 한눈에 보기</title>
+<style>
+  /* ============ RESET / BASE ============ */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    color: #1f2733;
+    background: #f4f6fb;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 { margin: 0 0 .4em; line-height: 1.25; font-weight: 700; }
+  p { margin: 0 0 .8em; }
+  a { color: #2f5bd6; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ============ THEME COLORS ============ */
+  :root {
+    --green:#1f9d57; --green-bg:#e6f6ec;
+    --amber:#cf8a06; --amber-bg:#fdf3dd;
+    --red:#d23b3b;   --red-bg:#fbe6e6;
+    --gold:#b8860b;  --gold-bg:#fff5d6;
+    --ink:#1f2733; --muted:#6a7585; --line:#e3e8f0;
+    --card:#ffffff; --shadow:0 1px 3px rgba(20,30,50,.08), 0 6px 18px rgba(20,30,50,.06);
+    --navy:#16233b; --brand:#2f5bd6;
+  }
+
+  /* ============ NAV ============ */
+  .nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(22,35,59,.97);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 2px 10px rgba(0,0,0,.18);
+  }
+  .nav-inner {
+    max-width: 1180px; margin: 0 auto; padding: 10px 18px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .nav-brand { color:#fff; font-weight:800; font-size:15px; letter-spacing:.5px; white-space:nowrap; }
+  .nav-brand span { color:#7fd0ff; }
+  .nav-links { display:flex; flex-wrap:wrap; gap:4px; }
+  .nav-links a {
+    color:#cdd6e6; font-size:12.5px; padding:5px 9px; border-radius:7px; white-space:nowrap;
+    transition: background .15s, color .15s;
+  }
+  .nav-links a:hover { background:rgba(255,255,255,.12); color:#fff; text-decoration:none; }
+
+  /* ============ LAYOUT ============ */
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 18px; }
+  section { padding: 54px 0 18px; scroll-margin-top: 70px; }
+  .sec-tag {
+    display:inline-block; font-size:12px; font-weight:700; letter-spacing:1px;
+    color:var(--brand); background:#eaf0ff; padding:3px 11px; border-radius:20px; margin-bottom:10px;
+  }
+  .sec-title { font-size:26px; color:var(--navy); }
+  .sec-sub { color:var(--muted); max-width:780px; margin-bottom:22px; }
+  hr.div { border:0; border-top:1px solid var(--line); margin:8px 0 0; }
+
+  /* ============ HERO ============ */
+  .hero {
+    background: linear-gradient(135deg, #16233b 0%, #243b66 55%, #2f5bd6 130%);
+    color:#fff; padding: 56px 0 50px; position:relative; overflow:hidden;
+  }
+  .hero::after {
+    content:""; position:absolute; right:-80px; top:-80px; width:320px; height:320px;
+    background: radial-gradient(circle, rgba(127,208,255,.25), transparent 70%); border-radius:50%;
+  }
+  .hero .wrap { position:relative; z-index:1; }
+  .hero .eyebrow { font-size:13px; letter-spacing:3px; color:#7fd0ff; font-weight:700; text-transform:uppercase; }
+  .hero h1 { font-size:36px; margin-top:10px; line-height:1.2; }
+  .hero .lead { font-size:17px; color:#dbe6fb; max-width:820px; margin-top:14px; }
+  .hero .meta { margin-top:18px; font-size:13px; color:#aebfdc; }
+
+  .badges { margin-top:26px; }
+  .badges-label { font-size:13px; color:#ffd9d9; font-weight:700; margin-bottom:10px; }
+  .badge-row { display:flex; flex-wrap:wrap; gap:8px; }
+  .badge-no {
+    display:inline-flex; align-items:center; gap:6px;
+    background: rgba(210,59,59,.16); border:1px solid rgba(255,150,150,.45);
+    color:#ffdede; font-size:13px; font-weight:600; padding:7px 12px; border-radius:8px;
+  }
+  .badge-no b { color:#fff; }
+
+  /* ============ CARDS / GRID ============ */
+  .grid { display:grid; gap:16px; }
+  .g2 { grid-template-columns: repeat(2,1fr); }
+  .g3 { grid-template-columns: repeat(3,1fr); }
+  .g4 { grid-template-columns: repeat(4,1fr); }
+  @media(max-width:900px){ .g3,.g4{grid-template-columns:repeat(2,1fr);} }
+  @media(max-width:620px){ .g2,.g3,.g4{grid-template-columns:1fr;} .nav-brand{font-size:13px;} }
+
+  .card {
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:18px 18px 16px; box-shadow:var(--shadow);
+  }
+  .card h4 { font-size:15px; color:var(--navy); display:flex; align-items:center; gap:8px; }
+  .card p.small { font-size:13px; color:var(--muted); margin:0; }
+
+  /* status pills */
+  .pill { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; padding:3px 10px; border-radius:20px; white-space:nowrap; }
+  .pill.green{ background:var(--green-bg); color:var(--green); }
+  .pill.amber{ background:var(--amber-bg); color:var(--amber); }
+  .pill.red{ background:var(--red-bg); color:var(--red); }
+  .pill.gold{ background:var(--gold-bg); color:var(--gold); }
+  .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .dot.green{background:var(--green);} .dot.amber{background:var(--amber);} .dot.red{background:var(--red);} .dot.gold{background:var(--gold);}
+
+  /* progress bars */
+  .prog-row { margin-bottom:14px; }
+  .prog-top { display:flex; justify-content:space-between; align-items:center; font-size:13.5px; margin-bottom:5px; }
+  .prog-top .lbl { font-weight:600; color:var(--ink); }
+  .prog-top .val { font-weight:800; font-variant-numeric:tabular-nums; }
+  .prog-bar { height:11px; background:#eef1f7; border-radius:7px; overflow:hidden; }
+  .prog-fill { height:100%; border-radius:7px; }
+  .f-green{background:linear-gradient(90deg,#27b568,#1f9d57);}
+  .f-amber{background:linear-gradient(90deg,#f0b429,#cf8a06);}
+  .f-red{background:linear-gradient(90deg,#ef6b6b,#d23b3b);}
+
+  /* tables */
+  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:12px; overflow:hidden; box-shadow:var(--shadow); font-size:13.5px; }
+  th, td { text-align:left; padding:11px 13px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f0f3fa; color:var(--navy); font-size:12.5px; letter-spacing:.3px; }
+  tr:last-child td { border-bottom:0; }
+  .tbl-wrap { overflow-x:auto; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .reco { background:#e6f6ec !important; }
+
+  /* legend */
+  .legend { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:20px; font-size:13px; color:var(--muted); }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+
+  /* ============ ARCHITECTURE DIAGRAM ============ */
+  .arch { display:flex; flex-direction:column; align-items:center; gap:0; }
+  .arch-box {
+    width:100%; max-width:680px; border-radius:12px; padding:14px 18px; text-align:center;
+    border:1.5px solid var(--line); background:var(--card); box-shadow:var(--shadow);
+  }
+  .arch-box .t { font-weight:800; color:var(--navy); font-size:15px; }
+  .arch-box .d { font-size:12.5px; color:var(--muted); margin-top:3px; }
+  .arch-box.front{ border-color:#9db8ee; background:#f3f7ff; }
+  .arch-box.core{ border-color:#7fc79b; background:#f0fbf4; }
+  .arch-box.gate{ border-color:#e3b94f; background:#fff9e9; }
+  .arch-box.send{ border-color:#e09b9b; background:#fff2f2; }
+  .arch-box.track{ border-color:#9db8ee; background:#f3f7ff; }
+  .arch-arrow { color:#9aa6bb; font-size:22px; line-height:1; padding:6px 0; }
+  .arch-tags { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:8px; }
+  .arch-tag { font-size:11.5px; background:#eef2f9; border:1px solid var(--line); border-radius:6px; padding:3px 8px; color:#475063; }
+  .human-mark { display:inline-block; font-size:11.5px; font-weight:700; color:var(--red); background:var(--red-bg); padding:2px 8px; border-radius:6px; margin-top:6px; }
+
+  /* ============ STATE MACHINE ============ */
+  .sm { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:6px 0; }
+  .sm-node {
+    border-radius:10px; padding:10px 14px; font-size:13px; font-weight:700;
+    border:1.5px solid var(--line); background:var(--card); box-shadow:var(--shadow); white-space:nowrap;
+  }
+  .sm-node small { display:block; font-weight:500; font-size:11px; color:var(--muted); }
+  .sm-node.auto{ border-color:#7fc79b; background:#f0fbf4; }
+  .sm-node.human{ border-color:#e3b94f; background:#fff9e9; }
+  .sm-node.send{ border-color:#9db8ee; background:#f3f7ff; }
+  .sm-node.reject{ border-color:#e09b9b; background:#fff2f2; color:var(--red); }
+  .sm-arrow { color:#9aa6bb; font-weight:800; font-size:16px; }
+  .sm-branch { margin-top:12px; font-size:13px; color:var(--muted); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+  /* RAG flow note */
+  .rag-rules { display:grid; gap:8px; grid-template-columns:repeat(4,1fr); margin-top:8px; }
+  @media(max-width:620px){ .rag-rules{grid-template-columns:repeat(2,1fr);} }
+  .rag-chip { border-radius:10px; padding:10px; text-align:center; font-size:13px; font-weight:700; border:1px solid var(--line); }
+  .rag-chip small { display:block; font-weight:500; font-size:11.5px; margin-top:2px; }
+  .rag-gold{ background:var(--gold-bg); color:var(--gold); border-color:#e3c64f; }
+  .rag-green{ background:var(--green-bg); color:var(--green); border-color:#8fd3a8; }
+  .rag-amber{ background:var(--amber-bg); color:var(--amber); border-color:#e3c875; }
+  .rag-red{ background:var(--red-bg); color:var(--red); border-color:#e3a0a0; }
+
+  /* ============ WIREFRAMES ============ */
+  .wf {
+    background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; box-shadow:var(--shadow);
+    display:flex; flex-direction:column;
+  }
+  .wf-bar { background:#16233b; color:#fff; font-size:12.5px; font-weight:700; padding:8px 12px; display:flex; align-items:center; gap:7px; }
+  .wf-bar .dots { display:flex; gap:4px; margin-left:auto; }
+  .wf-bar .dots i { width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.35); display:inline-block; }
+  .wf-body { padding:12px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .skel { background:#eef1f7; border:1px dashed #cfd6e4; border-radius:7px; padding:8px 10px; font-size:12px; color:#56607a; }
+  .skel.head { background:#e7edfa; border-style:solid; border-color:#bdd0f3; font-weight:700; color:#2c4377; }
+  .skel-row { display:flex; gap:8px; }
+  .skel-row > .skel { flex:1; }
+  .btnk { display:inline-block; background:#2f5bd6; color:#fff; font-size:11.5px; font-weight:700; border-radius:6px; padding:5px 11px; }
+  .btnk.ghost{ background:#eef2fb; color:#2f5bd6; border:1px solid #c7d6f5; }
+  .btnk.ok{ background:var(--green); } .btnk.no{ background:var(--red); }
+  .wf-note { font-size:12px; color:var(--muted); padding:0 12px 12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chips .c { font-size:11px; background:#eef2f9; border:1px solid var(--line); border-radius:5px; padding:2px 7px; color:#475063; }
+
+  /* ============ ROADMAP ============ */
+  .road { position:relative; }
+  .road-item {
+    display:grid; grid-template-columns:88px 1fr; gap:14px; align-items:stretch; margin-bottom:12px;
+  }
+  .road-id {
+    background:var(--navy); color:#fff; border-radius:10px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; font-weight:800; font-size:18px; padding:10px 6px;
+  }
+  .road-id small{ font-size:10px; font-weight:600; color:#9fb1d6; margin-top:2px; }
+  .road-card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; box-shadow:var(--shadow); }
+  .road-card h4 { font-size:14.5px; color:var(--navy); margin-bottom:4px; }
+  .road-card .out { font-size:12.5px; color:var(--muted); }
+  .road-card .gate { font-size:12px; color:#475063; margin-top:6px; }
+  .road-card .gate b { color:var(--navy); }
+  @media(max-width:620px){ .road-item{grid-template-columns:64px 1fr;} .road-id{font-size:15px;} }
+
+  /* human vs ai split */
+  .split { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media(max-width:740px){ .split{grid-template-columns:1fr;} }
+  .panel { border-radius:14px; padding:18px; box-shadow:var(--shadow); }
+  .panel.human { background:#fff6f6; border:1.5px solid #f0c8c8; }
+  .panel.ai { background:#f0fbf4; border:1.5px solid #bfe6cd; }
+  .panel h3 { font-size:16px; }
+  .panel ul { margin:8px 0 0; padding-left:0; list-style:none; }
+  .panel li { font-size:13.5px; padding:7px 0; border-bottom:1px dashed rgba(0,0,0,.07); display:flex; gap:8px; align-items:flex-start; }
+  .panel li:last-child{ border-bottom:0; }
+  .tick { flex:0 0 auto; font-weight:800; }
+  .panel.human .tick{ color:var(--red); }
+  .panel.ai .tick{ color:var(--green); }
+
+  /* footer */
+  footer { background:var(--navy); color:#aebfdc; padding:30px 0; margin-top:50px; font-size:12.5px; }
+  footer .wrap { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  footer b { color:#fff; }
+
+  .callout {
+    border-left:4px solid var(--brand); background:#eef3ff; padding:12px 16px; border-radius:0 10px 10px 0;
+    font-size:13.5px; color:#27406e; margin:6px 0 18px;
+  }
+  .callout.warn{ border-color:var(--amber); background:#fdf6e6; color:#7a5a06; }
+  .note { font-size:12px; color:var(--muted); margin-top:8px; }
+</style>
+</head>
+<body>
+
+<!-- ============ NAV ============ -->
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">TRUSTA <span>매출 엔진</span></div>
+    <div class="nav-links">
+      <a href="#cover">표지</a>
+      <a href="#status">상태진단</a>
+      <a href="#arch">아키텍처</a>
+      <a href="#pipeline">파이프라인</a>
+      <a href="#data">데이터모델</a>
+      <a href="#wireframes">화면</a>
+      <a href="#score">점수모델</a>
+      <a href="#roadmap">로드맵</a>
+      <a href="#human">사람이할일</a>
+      <a href="#lenses">개발자10인</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ============ 1. COVER / HERO ============ -->
+<header class="hero" id="cover">
+  <div class="wrap">
+    <div class="eyebrow">제품 설계 미리보기 · 2026-06-01</div>
+    <h1>TRUSTA 매출 엔진</h1>
+    <p class="lead">
+      TRUSTA 무료 위험문구 진단을 입구로, <b>리드를 합법적으로 모으고 → 검증·점수화하고 →
+      상태별 메시지 초안을 만들고 → 사람이 승인한 것만 발송하고 → 성과를 추적</b>하는,
+      무료우선·확장가능·<b>승인형</b> 매출 엔진.
+    </p>
+    <div class="meta">채택 아키텍처: Option A (Supabase-first 서버리스) · 단일 진실원천: SYSTEM_TECH.md</div>
+
+    <div class="badges">
+      <div class="badges-label">🚫 이 제품이 절대 안 하는 것 (계정·도메인·브랜드·법적 리스크 차단)</div>
+      <div class="badge-row">
+        <span class="badge-no"><b>✕</b> 동의 없는 대량 스크래핑</span>
+        <span class="badge-no"><b>✕</b> 무인 1만 건/일 발송</span>
+        <span class="badge-no"><b>✕</b> 20개 도메인 분산·도메인 소모</span>
+        <span class="badge-no"><b>✕</b> 안티디텍트 브라우저</span>
+        <span class="badge-no"><b>✕</b> Residential Proxy</span>
+        <span class="badge-no"><b>✕</b> VCC·명의 격리</span>
+        <span class="badge-no"><b>✕</b> LinkedIn 자동 DM</span>
+        <span class="badge-no"><b>✕</b> 자동 OAuth 게시·자동 로그인</span>
+        <span class="badge-no"><b>✕</b> 수신거부·출처 없는 발송</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ 2. A-Z STATUS ============ -->
+<section id="status">
+  <div class="wrap">
+    <div class="sec-tag">02 · A–Z 상태 진단</div>
+    <h2 class="sec-title">부품은 많은데 "전선"이 없다</h2>
+    <p class="sec-sub">
+      콘텐츠 생성기·리드폼·Supabase 스키마·스코어링 엔진·UI 목업이 각자 따로 존재한다.
+      "리드 들어옴 → 점수 → 메시지 초안 → 사람 승인 → 발송"을 잇는 <b>연결 글루가 통째로 비어 있다(최대 병목)</b>.
+    </p>
+
+    <div class="grid g2" style="margin-bottom:26px;">
+      <div class="card">
+        <h4>영역별 진척도 (체감)</h4>
+        <div class="prog-row">
+          <div class="prog-top"><span class="lbl">콘텐츠 생성</span><span class="val" style="color:var(--green)">85%</span></div>
+          <div class="prog-bar"><div class="prog-fill f-green" style="width:85%"></div></div>
+        </div>
+        <div class="prog-row">
+          <div class="prog-top"><span class="lbl">리드 수집 폼</span><span class="val" style="color:var(--amber)">70%</span></div>
+          <div class="prog-bar"><div class="prog-fill f-amber" style="width:70%"></div></div>
+        </div>
+        <div class="prog-row">
+          <div class="prog-top"><span class="lbl">Supabase 백엔드</span><span class="val" style="color:var(--amber)">55%</span></div>
+          <div class="prog-bar"><div class="prog-fill f-amber" style="width:55%"></div></div>
+        </div>
+        <div class="prog-row">
+          <div class="prog-top"><span class="lbl">스코어링 엔진</span><span class="val" style="color:var(--amber)">60%</span></div>
+          <div class="prog-bar"><div class="prog-fill f-amber" style="width:60%"></div></div>
+        </div>
+        <div class="prog-row">
+          <div class="prog-top"><span class="lbl">UI 화면 (7종)</span><span class="val" style="color:var(--amber)">40%</span></div>
+          <div class="prog-bar"><div class="prog-fill f-amber" style="width:40%"></div></div>
+        </div>
+        <div class="prog-row" style="margin-bottom:0;">
+          <div class="prog-top"><span class="lbl">🔴 연결 글루 (리드→점수→메시지→승인→발송)</span><span class="val" style="color:var(--red)">5%</span></div>
+          <div class="prog-bar"><div class="prog-fill f-red" style="width:5%"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4>가장 큰 "빠진 연결고리" (우선순위)</h4>
+        <div class="tbl-wrap">
+        <table>
+          <tr><td style="width:26px;">1</td><td><span class="pill red">사람 필요</span> Supabase 실프로젝트 미생성 → placeholder 키 → 실리드 0건</td></tr>
+          <tr><td>2</td><td><span class="pill red">신규</span> 리드 LTV/RAG/S1~S6 스코어러 부재 (영상 엔진은 대체 불가)</td></tr>
+          <tr><td>3</td><td><span class="pill red">신규</span> 승인 큐 부재 (approvals + 승인/거절 UI)</td></tr>
+          <tr><td>4</td><td><span class="pill red">신규</span> 메시지 초안 ↔ 리드 연결 부재</td></tr>
+          <tr><td>5</td><td><span class="pill red">사람 필요</span> 메일 발송·발신 도메인 인증 미설정</td></tr>
+          <tr><td>6</td><td><span class="pill amber">정리</span> CTA↔리드폼 링크, dashboard.html 깨진 참조, 생성기 날짜 하드코딩</td></tr>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="font-size:16px;color:var(--navy);margin-bottom:6px;">컴포넌트 상태 카드</h3>
+    <div class="legend">
+      <span><span class="dot green"></span> 작동 (working)</span>
+      <span><span class="dot amber"></span> 부분 (partial)</span>
+      <span><span class="dot red"></span> 없음 (missing)</span>
+    </div>
+    <div class="grid g3">
+      <div class="card">
+        <h4><span class="dot green"></span> 콘텐츠 파이프라인 <span class="pill green" style="margin-left:auto;">작동</span></h4>
+        <p class="small">카드뉴스 HTML 3세트(PNG 21장)·Threads 15·IG 5·CTA뱅크 15·대시보드 1회 생성 완료(2026-05-28). 날짜 하드코딩만 수정 필요.</p>
+      </div>
+      <div class="card">
+        <h4><span class="dot amber"></span> 리드 수집 폼 <span class="pill amber" style="margin-left:auto;">부분</span></h4>
+        <p class="small">동의 수집·이메일 중복 제거 OK. Supabase 키가 placeholder('YOUR-PROJECT'/'YOUR-ANON-KEY') → 실작동 전.</p>
+      </div>
+      <div class="card">
+        <h4><span class="dot amber"></span> Supabase 백엔드 <span class="pill amber" style="margin-left:auto;">부분</span></h4>
+        <p class="small">trusta_leads·diagnosis_events·RLS·유니크 인덱스 있음. 프로젝트 미생성, 핵심 컬럼·테이블 다수 부재, 메일발송 TODO 주석뿐.</p>
+      </div>
+      <div class="card">
+        <h4><span class="dot amber"></span> 스코어링 엔진 <span class="pill amber" style="margin-left:auto;">개념 충돌</span></h4>
+        <p class="small">⚠️ 이건 YouTube "영상 떡상 점수(VPH·z-score·RPM)". 설계의 "리드 LTV/RAG/S1~S6"와 다른 물건. 리드 점수는 신규 작성 필요.</p>
+      </div>
+      <div class="card">
+        <h4><span class="dot amber"></span> UI 화면 (7종) <span class="pill amber" style="margin-left:auto;">부분</span></h4>
+        <p class="small">전부 정적 목업·데이터 미연결. dashboard.html은 외부 CSS/JS 참조 깨져 렌더 안 됨. Lead Import·Settings는 화면 자체 없음.</p>
+      </div>
+      <div class="card">
+        <h4><span class="dot red"></span> 연결 글루 <span class="pill red" style="margin-left:auto;">거의 없음</span></h4>
+        <p class="small">리드→점수→메시지→승인→발송을 잇는 코드/스키마/큐가 ~5%. <b>이것이 최대 병목.</b> 새 앱이 아니라 "전선"이 필요.</p>
+      </div>
+    </div>
+
+    <p class="callout" style="margin-top:22px;">
+      <b>결론:</b> 새 앱을 처음부터 짓지 말 것. 이미 만든 Supabase(55%) + 콘텐츠 생성기(85%) + UI 목업(40%)을
+      <b>한 줄로 연결</b>하는 것이 첫 실리드까지의 최단 경로.
+    </p>
+  </div>
+</section>
+
+<!-- ============ 3. ARCHITECTURE ============ -->
+<section id="arch">
+  <div class="wrap">
+    <div class="sec-tag">03 · 아키텍처</div>
+    <h2 class="sec-title">Option A — Supabase-first 서버리스 <span class="pill gold" style="vertical-align:middle;">⭐ 추천</span></h2>
+    <p class="sec-sub">이미 지어진 자산의 60%를 그대로 활용. 무료 티어로 시작, 인증·RLS·호스팅 DB·엣지함수가 공짜라 첫 실리드까지 가장 빠르다.</p>
+
+    <div class="arch">
+      <div class="arch-box front">
+        <div class="t">정적 프론트 — Netlify / GitHub Pages (무료)</div>
+        <div class="d">리드폼 · Scoreboard · Approval Queue · Settings</div>
+      </div>
+      <div class="arch-arrow">▼ &nbsp; HTTPS</div>
+      <div class="arch-box core">
+        <div class="t">Supabase (무료 티어) — 이미 55% 구축</div>
+        <div class="d">Postgres + RLS · Edge Functions (Deno) · Auth(운영자 로그인 · 검토자 role)</div>
+        <div class="arch-tags">
+          <span class="arch-tag">leads</span><span class="arch-tag">scores</span>
+          <span class="arch-tag">messages</span><span class="arch-tag">approvals</span>
+          <span class="arch-tag">sends</span><span class="arch-tag">managers</span>
+          <span class="arch-tag">intake / validate / score / draft</span>
+        </div>
+      </div>
+      <div class="arch-arrow">▼</div>
+      <div class="arch-box core" style="max-width:680px;">
+        <div class="t">리드 LTV/RAG/S1~S6 스코어러 (신규·가벼운 룰) + 메시지 초안 생성</div>
+        <div class="d">Edge Function 또는 GitHub Actions cron(무료) · 초안 생성은 Claude/GPT API (승인 전까지 발송 안 함)</div>
+      </div>
+      <div class="arch-arrow">▼</div>
+      <div class="arch-box gate">
+        <div class="t">승인 큐 — Supabase 테이블 + 운영자 UI</div>
+        <div class="d">사람이 승인 / 거절 / 수정</div>
+        <span class="human-mark">🔴 사람 게이트 (첫 콜드 발송은 반드시 사람 승인)</span>
+      </div>
+      <div class="arch-arrow">▼</div>
+      <div class="arch-box send">
+        <div class="t">발송 — Resend(무료 3,000/월) 또는 AWS SES</div>
+        <div class="d">승인된 것만 · SPF / DKIM / DMARC · 원클릭 수신거부</div>
+      </div>
+      <div class="arch-arrow">▼</div>
+      <div class="arch-box track">
+        <div class="t">성과 추적 (open / click / reply)</div>
+        <div class="d">Telegram 알림(무료) · Google Calendar 예약 · 담당자 배정</div>
+      </div>
+    </div>
+
+    <h3 style="font-size:16px;color:var(--navy);margin:30px 0 8px;">Option A vs Option B 비교</h3>
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>기준</th><th class="reco">A: Supabase-first ⭐</th><th>B: FastAPI 셀프호스트</th></tr></thead>
+      <tbody>
+        <tr><td>무료로 시작</td><td class="reco"><span class="pill green">매우 좋음</span></td><td><span class="pill amber">가능(티어 한도)</span></td></tr>
+        <tr><td>첫 실리드까지 속도</td><td class="reco"><span class="pill green">가장 빠름 (자산 재활용)</span></td><td><span class="pill red">느림 (재구축)</span></td></tr>
+        <tr><td>대량 처리 확장</td><td class="reco"><span class="pill green">Postgres 확장</span></td><td><span class="pill green">가능</span></td></tr>
+        <tr><td>승인형 발송</td><td class="reco"><span class="pill green">테이블+UI</span></td><td><span class="pill green">자연스러움</span></td></tr>
+        <tr><td>장기 제품화 (Hermes OS)</td><td class="reco"><span class="pill amber">중간 (나중 이전)</span></td><td><span class="pill green">강함</span></td></tr>
+        <tr><td>운영 난이도</td><td class="reco"><span class="pill green">낮음</span></td><td><span class="pill amber">중간 (워커/배포)</span></td></tr>
+        <tr><td>기존 자산 활용</td><td class="reco"><span class="pill green">supabase+폼 그대로</span></td><td><span class="pill red">버림</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="callout warn">
+      <b>최종 추천:</b> 지금은 <b>Option A</b> — 이미 지어진 백엔드·폼·콘텐츠를 즉시 연결해 이번 주 안에 실리드 1건을 합법 캡처.
+      장기엔 Option B / Hermes OS로 이전(운영자 3명+ / 승인 규칙 분기 10개+ / 월 리드 1,000건+ 시). Postgres 스키마는 그대로 이식 가능 → 매몰비용 적음.
+    </p>
+  </div>
+</section>
+
+<!-- ============ 4. PIPELINE STATE MACHINE ============ -->
+<section id="pipeline">
+  <div class="wrap">
+    <div class="sec-tag">04 · 파이프라인 상태머신</div>
+    <h2 class="sec-title">리드 한 건이 거치는 8단계</h2>
+    <p class="sec-sub">검증·점수·초안·기록은 100% 자동. 발송 직전에 <b>사람 승인 게이트</b>가 있고, 부적합 리드는 rejected로 빠진다.</p>
+
+    <div class="legend">
+      <span><span class="dot green"></span> 자동 (AI)</span>
+      <span><span class="dot amber"></span> 사람 게이트</span>
+      <span><span class="dot" style="background:#9db8ee;"></span> 발송/추적</span>
+      <span><span class="dot red"></span> 거절 분기</span>
+    </div>
+
+    <div class="card">
+      <div class="sm">
+        <div class="sm-node auto">new<small>리드 유입</small></div>
+        <span class="sm-arrow">→</span>
+        <div class="sm-node auto">validated<small>이메일 검증</small></div>
+        <span class="sm-arrow">→</span>
+        <div class="sm-node auto">scored<small>LTV/RAG/S1~S6</small></div>
+        <span class="sm-arrow">→</span>
+        <div class="sm-node auto">drafted<small>메시지 초안</small></div>
+        <span class="sm-arrow">→</span>
+        <div class="sm-node human">pending_approval<small>🔴 사람 검토</small></div>
+        <span class="sm-arrow">→</span>
+        <div class="sm-node human">approved<small>사람 승인</small></div>
+        <span class="sm-arrow">→</span>
+        <div class="sm-node send">sent<small>승인분만 발송</small></div>
+        <span class="sm-arrow">→</span>
+        <div class="sm-node send">tracked<small>open/click/reply</small></div>
+      </div>
+      <div class="sm-branch">
+        <span class="sm-arrow" style="color:var(--red);">⤷ 분기</span>
+        <div class="sm-node reject">rejected<small>거절 — 발송 안 함 / 기록만</small></div>
+        <span style="font-size:12.5px;">pending_approval 또는 검토 단계에서 부적합 시 빠짐</span>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:18px;">
+      <div class="card"><h4><span class="dot gold"></span> Green / Gold</h4><p class="small">초안 자동 생성 + (선택) 제한적 자동 발송 후보.</p></div>
+      <div class="card"><h4><span class="dot amber"></span> Amber</h4><p class="small">초안 생성 후 <b>사람 승인 필수</b>.</p></div>
+      <div class="card"><h4><span class="dot red"></span> Red</h4><p class="small">발송 금지 + 담당자 검토 + Telegram 긴급 알림.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5. DATA MODEL ============ -->
+<section id="data">
+  <div class="wrap">
+    <div class="sec-tag">05 · 데이터 모델</div>
+    <h2 class="sec-title">기존 테이블 확장 + 신규 테이블</h2>
+    <p class="sec-sub">기존 Supabase 스키마(2종)는 정석 패턴이라 그대로 확장. 파이프라인 핵심 테이블 6종을 신규 추가한다.</p>
+
+    <h3 style="font-size:15px;color:var(--navy);margin-bottom:6px;"><span class="pill amber">기존 · 확장</span></h3>
+    <div class="grid g2" style="margin-bottom:24px;">
+      <div class="card">
+        <h4>trusta_leads</h4>
+        <p class="small"><b>있음:</b> email · brand · country · url · source · consent · diagnosis_count · free_quota · status · ip_hash · user_agent</p>
+        <p class="small" style="margin-top:6px;color:var(--red);"><b>추가:</b> consent_at · email_validated · email_validation_detail(jsonb) · ltv_score · rag · assigned_manager_id · last_contacted_at · message_draft_id</p>
+      </div>
+      <div class="card">
+        <h4>trusta_diagnosis_events</h4>
+        <p class="small"><b>있음:</b> 진단 이벤트 로그 (result_summary가 'submitted' 고정 — 점수 미기록)</p>
+        <p class="small" style="margin-top:6px;color:var(--red);"><b>추가:</b> scored_at · score_version (실제 점수 기록 경로)</p>
+      </div>
+    </div>
+
+    <h3 style="font-size:15px;color:var(--navy);margin-bottom:6px;"><span class="pill red">신규</span></h3>
+    <div class="grid g3">
+      <div class="card"><h4>trusta_lead_scores</h4><p class="small">lead_id(FK) · scored_at · ltv_score · s1..s6(int) · rag · model_version</p></div>
+      <div class="card"><h4>trusta_messages</h4><p class="small">id · lead_id(FK) · channel · subject · body · status[draft·pending·approved·rejected·sent] · approved_by · approved_at</p></div>
+      <div class="card"><h4>trusta_approvals</h4><p class="small">id · message_id(FK) · decision · approved_by · approved_at · note</p></div>
+      <div class="card"><h4>trusta_sends</h4><p class="small">id · message_id(FK) · provider · sent_at · status · open · click · reply</p></div>
+      <div class="card"><h4>trusta_managers</h4><p class="small">id · name · category · capacity · active</p></div>
+      <div class="card"><h4>trusta_assignments</h4><p class="small">id · lead_id(FK) · manager_id(FK) · reason · status</p></div>
+    </div>
+    <p class="note">RLS: service_role 전체 권한 + <b>trusta_manager role</b>에 SELECT(승인 큐 열람) 정책 추가. service_role 키는 서버에서만, 폼엔 anon 키만.</p>
+  </div>
+</section>
+
+<!-- ============ 6. WIREFRAMES ============ -->
+<section id="wireframes">
+  <div class="wrap">
+    <div class="sec-tag">06 · 화면 와이어프레임 (7종)</div>
+    <h2 class="sec-title">실제 데이터 아님 — 구조 목업</h2>
+    <p class="sec-sub">각 화면에 어떤 카드·버튼·필드가 들어가는지만 표기한 순수 CSS 박스 목업. 실제 구현 시 Supabase 데이터에 연결한다.</p>
+
+    <div class="grid g2">
+
+      <!-- Dashboard Home -->
+      <div>
+        <div class="wf">
+          <div class="wf-bar">🏠 Dashboard Home <span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="wf-body">
+            <div class="skel head">상단 KPI 카드 4개</div>
+            <div class="skel-row">
+              <div class="skel">신규 리드</div><div class="skel">승인 대기</div>
+              <div class="skel">발송 완료</div><div class="skel">응답률</div>
+            </div>
+            <div class="skel head">최근 리드 스트림 (status 배지)</div>
+            <div class="skel">리드 행 · LTV · RAG · 단계</div>
+            <div><span class="btnk ghost">전체 보기</span> <span class="btnk">새 리드 가져오기</span></div>
+          </div>
+        </div>
+        <p class="wf-note">카드: KPI 4종 / 최근 리드 / 알림. 버튼: 전체 보기, 새 리드 가져오기.</p>
+      </div>
+
+      <!-- Lead Import -->
+      <div>
+        <div class="wf">
+          <div class="wf-bar">📥 Lead Import <span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="wf-body">
+            <div class="skel head">CSV 업로드 드롭존</div>
+            <div class="skel" style="text-align:center;padding:18px;">파일 끌어다 놓기 또는 선택</div>
+            <div class="skel">필드 매핑: email · brand · country · url · source</div>
+            <div class="skel">동의/출처 확인 체크</div>
+            <div><span class="btnk ghost">미리보기</span> <span class="btnk">가져오기 실행</span></div>
+          </div>
+        </div>
+        <p class="wf-note">필드: email·brand·country·url·source·consent. 버튼: 미리보기, 가져오기. (현재 화면 자체 없음 🔴)</p>
+      </div>
+
+      <!-- Scoreboard -->
+      <div>
+        <div class="wf">
+          <div class="wf-bar">📊 Scoreboard <span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="wf-body">
+            <div class="skel head">필터 바: RAG · 점수범위 · 채널 · 담당자</div>
+            <div class="skel-row"><div class="skel">정렬: LTV ▼</div><div class="skel">기간</div></div>
+            <div class="skel head">리드 랭킹 테이블</div>
+            <div class="skel">행: 브랜드 · LTV · RAG칩 · S1~S6 · 단계</div>
+            <div class="chips"><span class="c">Gold</span><span class="c">Green</span><span class="c">Amber</span><span class="c">Red</span></div>
+          </div>
+        </div>
+        <p class="wf-note">카드: 필터 바 / 랭킹 테이블. 필드: LTV·RAG·S1~S6. (현재 랭킹 테이블 부재)</p>
+      </div>
+
+      <!-- Lead Detail -->
+      <div>
+        <div class="wf">
+          <div class="wf-bar">🔎 Lead Detail <span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="wf-body">
+            <div class="skel head">리드 헤더: 브랜드 · email · RAG칩 · LTV</div>
+            <div class="skel-row"><div class="skel">점수 분해 S1~S6</div><div class="skel">진단 리포트 5종</div></div>
+            <div class="skel">메시지 초안 미리보기</div>
+            <div class="skel">담당자 배정 · 동의/출처 기록</div>
+            <div><span class="btnk ghost">초안 수정</span> <span class="btnk">승인 큐로 보내기</span></div>
+          </div>
+        </div>
+        <p class="wf-note">카드: 헤더·점수분해·리포트(consulting/saas/compliance/brand/investment)·초안. 버튼: 초안 수정, 승인 큐로.</p>
+      </div>
+
+      <!-- Approval Queue -->
+      <div>
+        <div class="wf">
+          <div class="wf-bar">✅ Approval Queue <span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="wf-body">
+            <div class="skel head">대기 카드 리스트 (pending)</div>
+            <div class="skel">리드 · 채널 · 제목 · 초안 발췌</div>
+            <div class="skel">초안 본문 (편집 가능)</div>
+            <div class="skel">메모 입력</div>
+            <div><span class="btnk ok">승인</span> <span class="btnk no">거절</span> <span class="btnk ghost">수정</span></div>
+          </div>
+        </div>
+        <p class="wf-note">카드: 대기 큐 / 초안 편집 / 메모. 버튼: 승인·거절·수정 (현재 더미 3개·버튼 미연결).</p>
+      </div>
+
+      <!-- Skill Runs -->
+      <div>
+        <div class="wf">
+          <div class="wf-bar">⚙️ Skill / Module Runs <span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="wf-body">
+            <div class="skel head">파이프라인 플로우 (7노드)</div>
+            <div class="skel-row"><div class="skel">intake</div><div class="skel">validate</div><div class="skel">score</div></div>
+            <div class="skel-row"><div class="skel">draft</div><div class="skel">approve</div><div class="skel">send</div></div>
+            <div class="skel">실행 로그 · 성공/실패 · 소요시간</div>
+            <div><span class="btnk ghost">로그</span> <span class="btnk">수동 실행</span></div>
+          </div>
+        </div>
+        <p class="wf-note">카드: 플로우 7노드 / 실행 로그. 버튼: 로그, 수동 실행 (현재 클릭 시 alert placeholder).</p>
+      </div>
+
+      <!-- Settings -->
+      <div>
+        <div class="wf">
+          <div class="wf-bar">🔧 Settings <span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="wf-body">
+            <div class="skel head">발송 한도 · 도메인 인증 상태</div>
+            <div class="skel">🔴 SUPABASE_URL / ANON / SERVICE_ROLE 키</div>
+            <div class="skel">담당자 관리 (managers · capacity)</div>
+            <div class="skel">메일 공급자 · Telegram 토큰</div>
+            <div><span class="btnk ghost">테스트 발송</span> <span class="btnk">저장</span></div>
+          </div>
+        </div>
+        <p class="wf-note">필드: 발송한도·도메인·키·담당자·토큰. 버튼: 테스트 발송, 저장. (현재 화면 자체 없음 🔴)</p>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:center;">
+        <div class="card" style="text-align:center;width:100%;">
+          <h4 style="justify-content:center;">7화면 현황</h4>
+          <p class="small">Dashboard / Approval / Skill Runs / Lead Detail / Scoreboard = <span class="pill amber" style="display:inline-flex;">부분</span><br>
+          Lead Import / Settings = <span class="pill red" style="display:inline-flex;margin-top:6px;">없음</span></p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7. SCORE MODEL ============ -->
+<section id="score">
+  <div class="wrap">
+    <div class="sec-tag">07 · 점수 모델 (리드용 · 신규)</div>
+    <h2 class="sec-title">LTV 배점 → RAG 매핑 → S1~S6 단계</h2>
+    <p class="sec-sub">⚠️ 기존 영상 떡상 점수와 별개의, 가벼운 룰 스코어러. 5개 항목 합계 = LTV(0~100), 이를 RAG 색상으로 매핑한다.</p>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="font-size:15px;color:var(--navy);margin-bottom:6px;">LTV 배점표 (합계 100)</h3>
+        <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>항목</th><th class="num">배점</th><th>출처</th></tr></thead>
+          <tbody>
+            <tr><td>적합도 (업종/문제 일치)</td><td class="num">30</td><td>폼 / 도메인</td></tr>
+            <tr><td>활동성 / 최신성</td><td class="num">20</td><td>유입시점 / 채널</td></tr>
+            <tr><td>행동 (open/click/reply)</td><td class="num">25</td><td>발송 후</td></tr>
+            <tr><td>의향 / 감정 (답장 톤)</td><td class="num">15</td><td>LLM</td></tr>
+            <tr><td>자산 / 구매가능성</td><td class="num">10</td><td>폼 / 이력</td></tr>
+            <tr style="background:#f0f3fa;"><td><b>합계 = LTV</b></td><td class="num"><b>100</b></td><td>→ RAG 매핑</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="font-size:15px;color:var(--navy);margin-bottom:6px;">RAG 매핑 (색상 칩)</h3>
+        <div class="rag-rules">
+          <div class="rag-chip rag-gold">Gold<small>90 ~ 100</small></div>
+          <div class="rag-chip rag-green">Green<small>70 ~ 89</small></div>
+          <div class="rag-chip rag-amber">Amber<small>40 ~ 69</small></div>
+          <div class="rag-chip rag-red">Red<small>0 ~ 39</small></div>
+        </div>
+
+        <h3 style="font-size:15px;color:var(--navy);margin:20px 0 6px;">S1 ~ S6 진행 단계</h3>
+        <div class="card" style="padding:14px;">
+          <div class="sm" style="gap:6px;">
+            <div class="sm-node" style="padding:7px 11px;">S1<small>유입</small></div>
+            <span class="sm-arrow">→</span>
+            <div class="sm-node" style="padding:7px 11px;">S2<small>검증</small></div>
+            <span class="sm-arrow">→</span>
+            <div class="sm-node" style="padding:7px 11px;">S3<small>점수</small></div>
+            <span class="sm-arrow">→</span>
+            <div class="sm-node" style="padding:7px 11px;">S4<small>초안</small></div>
+            <span class="sm-arrow">→</span>
+            <div class="sm-node" style="padding:7px 11px;">S5<small>승인/발송</small></div>
+            <span class="sm-arrow">→</span>
+            <div class="sm-node" style="padding:7px 11px;">S6<small>성과</small></div>
+          </div>
+          <p class="note">scores 테이블에 s1..s6(int)로 단계별 진척 기록.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 8. ROADMAP ============ -->
+<section id="roadmap">
+  <div class="wrap">
+    <div class="sec-tag">08 · 로드맵</div>
+    <h2 class="sec-title">M0 → M9 마일스톤</h2>
+    <p class="sec-sub">한 번에 마일스톤 1개. 🔴 = 사람이 먼저 풀어야 하는 블로커(키/도메인/결제). 새 앱 스캐폴드 금지 — 기존 자산 연결.</p>
+
+    <div class="road">
+      <div class="road-item">
+        <div class="road-id">M0<small>정합성</small></div>
+        <div class="road-card"><h4>정합성 정리 <span class="pill green" style="float:right;">사람 불필요</span></h4>
+          <div class="out">생성기 날짜→date.today() · requirements.txt(Pillow) · dashboard.html 깨진 CSS 참조 목록화 · 폴더경로 수정</div>
+          <div class="gate"><b>게이트:</b> 생성기 재실행 시 에러 0</div></div>
+      </div>
+      <div class="road-item">
+        <div class="road-id">M1<small>실연결</small></div>
+        <div class="road-card"><h4>Supabase 실연결 <span class="pill red" style="float:right;">🔴 키/프로젝트</span></h4>
+          <div class="out">실프로젝트 생성 → schema.sql 실행 → 키 주입 → 리드폼 placeholder 교체</div>
+          <div class="gate"><b>게이트:</b> 폼 제출 1건이 DB row로 저장</div></div>
+      </div>
+      <div class="road-item">
+        <div class="road-id">M2<small>스키마</small></div>
+        <div class="road-card"><h4>스키마 확장 <span class="pill green" style="float:right;">사람 불필요</span></h4>
+          <div class="out">scores/messages/approvals/sends/managers 테이블 + leads 누락컬럼 ALTER + 쿼터 원자화</div>
+          <div class="gate"><b>게이트:</b> 마이그레이션 적용 · RLS 통과</div></div>
+      </div>
+      <div class="road-item">
+        <div class="road-id">M3<small>스코어러</small></div>
+        <div class="road-card"><h4>리드 스코어러 <span class="pill green" style="float:right;">사람 불필요</span></h4>
+          <div class="out">LTV/RAG/S1~S6 룰 스코어러(신규) + 점수 DB 기록 (영상 엔진과 분리)</div>
+          <div class="gate"><b>게이트:</b> 샘플 리드 5건 점수 산출</div></div>
+      </div>
+      <div class="road-item">
+        <div class="road-id">M4<small>점수판</small></div>
+        <div class="road-card"><h4>Scoreboard UI <span class="pill green" style="float:right;">사람 불필요</span></h4>
+          <div class="out">리드 목록 · LTV · RAG · S1~S6 · 필터 (정적목업 → 데이터 연결)</div>
+          <div class="gate"><b>게이트:</b> 실데이터 렌더</div></div>
+      </div>
+      <div class="road-item">
+        <div class="road-id">M5<small>초안</small></div>
+        <div class="road-card"><h4>메시지 초안 <span class="pill amber" style="float:right;">🟡 API 키</span></h4>
+          <div class="out">상태별 초안 생성 → messages 테이블(status='draft'/'pending')</div>
+          <div class="gate"><b>게이트:</b> 리드 1건당 초안 1개</div></div>
+      </div>
+      <div class="road-item">
+        <div class="road-id">M6<small>승인큐</small></div>
+        <div class="road-card"><h4>승인 큐 <span class="pill amber" style="float:right;">🟡 Telegram 토큰</span></h4>
+          <div class="out">승인/거절/수정 UI + approvals 기록 + Telegram 알림</div>
+          <div class="gate"><b>게이트:</b> 승인 클릭 → status 변경</div></div>
+      </div>
+      <div class="road-item">
+        <div class="road-id">M7<small>발송</small></div>
+        <div class="road-card"><h4>발송(승인분만) <span class="pill red" style="float:right;">🔴 도메인인증·키</span></h4>
+          <div class="out">Resend/SES + SPF/DKIM/DMARC + 수신거부</div>
+          <div class="gate"><b>게이트:</b> 테스트 1건 정상 수신</div></div>
+      </div>
+      <div class="road-item">
+        <div class="road-id">M8<small>성과</small></div>
+        <div class="road-card"><h4>성과 / 배정 <span class="pill amber" style="float:right;">🟡 Calendar 키</span></h4>
+          <div class="out">open/click/reply 추적 + 담당자 배정 + 캘린더</div>
+          <div class="gate"><b>게이트:</b> 이벤트 기록</div></div>
+      </div>
+      <div class="road-item">
+        <div class="road-id">M9<small>스킬화</small></div>
+        <div class="road-card"><h4>스킬 승격 <span class="pill green" style="float:right;">사람 불필요</span></h4>
+          <div class="out">안정된 모듈을 SKILL.md로 (claim-risk-auditor / lead-diagnosis 등)</div>
+          <div class="gate"><b>게이트:</b> /skill 호출 동작</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 9. HUMAN VS AI ============ -->
+<section id="human">
+  <div class="wrap">
+    <div class="sec-tag">09 · 사람이 할 일 (최소화)</div>
+    <h2 class="sec-title">진짜 사람만 가능한 것 vs AI가 이미 준비한 것</h2>
+    <p class="sec-sub">AI가 대신 못 하는 것은 계정·키·도메인·결제·정책 결정뿐. 나머지는 모두 AI가 준비했거나 준비할 수 있다.</p>
+
+    <div class="split">
+      <div class="panel human">
+        <h3>🔴 사람만 할 수 있는 것</h3>
+        <ul>
+          <li><span class="tick">1</span><span><b>Supabase 프로젝트 생성</b> — supabase.com → New project (약 10분)</span></li>
+          <li><span class="tick">2</span><span><b>schema.sql 실행</b> — SQL Editor에 붙여넣기·Run (약 5분)</span></li>
+          <li><span class="tick">3</span><span><b>키 확보</b> — SUPABASE_URL / SERVICE_ROLE_KEY / ANON_KEY (Settings → API)</span></li>
+          <li><span class="tick">4</span><span><b>리드폼 placeholder 교체</b> — 'YOUR-PROJECT'/'YOUR-ANON-KEY' → 실값 (AI가 위치 안내)</span></li>
+          <li><span class="tick">5</span><span><b>이메일 공급자 선택</b> — Resend vs AWS SES</span></li>
+          <li><span class="tick">6</span><span><b>발신 도메인 + SPF/DKIM/DMARC DNS 설정</b></span></li>
+          <li><span class="tick">7</span><span><b>정책 결정</b> — LTV/S1~S6 이번 단계 필요 여부 · 플랫폼 자동화 정책 재점검 · 폴더명 유지</span></li>
+          <li><span class="tick">8</span><span><b>결제 확인</b> — 유료 전환·결제정보 입력 시점 (무단 과금 없음, 사전 확인)</span></li>
+        </ul>
+      </div>
+      <div class="panel ai">
+        <h3>🟢 AI가 이미 준비했거나 할 수 있는 것</h3>
+        <ul>
+          <li><span class="tick">✓</span><span>콘텐츠 생성기 — 카드뉴스·SNS·CTA·대시보드 1회 생성 완료</span></li>
+          <li><span class="tick">✓</span><span>리드폼 HTML — 동의·중복 제거 로직 작성됨 (키만 꽂으면 작동)</span></li>
+          <li><span class="tick">✓</span><span>Supabase 스키마·RLS·엣지함수 기본 골격 작성됨</span></li>
+          <li><span class="tick">✓</span><span>스키마 확장 마이그레이션(M2) — migration_phase1.sql 준비 완료</span></li>
+          <li><span class="tick">✓</span><span>리드 LTV/RAG/S1~S6 룰 스코어러(M3) — 신규 작성 가능</span></li>
+          <li><span class="tick">✓</span><span>Scoreboard·승인 큐·메시지 초안 UI/로직(M4~M6) — 구현 가능</span></li>
+          <li><span class="tick">✓</span><span>발송 코드·추적·배정(M7~M8) — 키/도메인만 받으면 연결</span></li>
+          <li><span class="tick">✓</span><span>설계 문서 5종 + 컴플라이언스 팩 + 이 미리보기 — 작성 완료</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="callout warn" style="margin-top:18px;">
+      ⚠️ <b>과금 경고:</b> 서비스 유료 전환·결제정보 입력이 필요한 시점엔 AI가 반드시 먼저 알리고 확인받는다. 무단 과금 없음.
+    </p>
+  </div>
+</section>
+
+<!-- ============ 10. DEVELOPER LENSES ============ -->
+<section id="lenses">
+  <div class="wrap">
+    <div class="sec-tag">10 · 세계적 개발자 10인의 렌즈</div>
+    <h2 class="sec-title">설계 근거 (실존 표준·문헌)</h2>
+    <p class="sec-sub">아래는 실존하는 표준/문헌의 원칙 요약(인용문 아님·패러프레이즈). 발송 임계치·가격 등 구체 수치는 2026-06-01 기준 최신 재검증 필요.</p>
+
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th class="num">#</th><th>렌즈 / 출처 (실존)</th><th>원칙</th><th>이 설계에 어떻게 적용</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td><b>Twelve-Factor App</b><br><span class="note">Adam Wiggins, Heroku · 12factor.net</span></td><td>설정·시크릿은 코드가 아니라 환경변수</td><td>Supabase secrets/env로 키 주입, 폼엔 anon키만 (이미 index.ts가 이 패턴)</td></tr>
+        <tr><td class="num">2</td><td><b>MonolithFirst</b><br><span class="note">Martin Fowler · martinfowler.com</span></td><td>처음엔 모놀리식, 필요해지면 쪼개라</td><td>노드그래프/마이크로서비스 말고 단일 백엔드(Supabase) 한 덩어리부터</td></tr>
+        <tr><td class="num">3</td><td><b>The Majestic Monolith</b><br><span class="note">DHH, 37signals</span></td><td>작은 팀은 모놀리식이 승리</td><td>오케스트레이션 난립 금지, 하나의 앱으로</td></tr>
+        <tr><td class="num">4</td><td><b>Make it work / right / fast</b><br><span class="note">Kent Beck</span></td><td>동작 → 정돈 → 최적화 순서</td><td>M1=점수판+승인큐 먼저, 발송·자동화는 그 다음</td></tr>
+        <tr><td class="num">5</td><td><b>Do things that don't scale</b><br><span class="note">Paul Graham · paulgraham.com</span></td><td>초기엔 수동을 두려워 말라</td><td>첫 콜드 발송은 사람 승인(수동), 검증된 것만 자동화</td></tr>
+        <tr><td class="num">6</td><td><b>Human-in-the-loop for LLM tools</b><br><span class="note">Simon Willison · LLM/Datasette</span></td><td>LLM은 자동 실행자가 아니라 가드레일 있는 도구</td><td>메시지는 초안까지만 AI, 발송은 사람 게이트</td></tr>
+        <tr><td class="num">7</td><td><b>Google/Yahoo Bulk Sender Requirements</b><br><span class="note">2024~</span></td><td>SPF/DKIM/DMARC, 원클릭 수신거부, 스팸률 &lt;0.3%</td><td>발신 도메인 인증·수신거부 필수, 도메인 소모 금지</td></tr>
+        <tr><td class="num">8</td><td><b>FTC CAN-SPAM Act</b><br><span class="note">ftc.gov</span></td><td>헤더/제목 기만 금지, 실주소, 수신거부 신속 처리</td><td>모든 발송 템플릿에 주소·수신거부 내장</td></tr>
+        <tr><td class="num">9</td><td><b>한국 정보통신망법 + KISA 가이드 / GDPR</b></td><td>(광고) 표기·사전 옵트인·동의시점 기록·2년 갱신</td><td>consent_at · source 기록 · (광고) 제목 · 14일 내 수신거부 처리</td></tr>
+        <tr><td class="num">10</td><td><b>Supabase 공식 문서</b><br><span class="note">RLS · Edge Functions</span></td><td>service_role은 서버에서만, RLS 항상 켜기</td><td>현재 스키마가 이미 정석 → 그대로 확장</td></tr>
+        <tr style="background:#f7f9fd;"><td class="num">+</td><td><b>Shape Up</b><br><span class="note">Ryan Singer, Basecamp</span></td><td>appetite(시간상자)로 범위를 깎아라</td><td>마일스톤마다 범위 동결로 폭주 방지</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <b>TRUSTA 매출 엔진 — 설계 미리보기</b><br>
+      Option A (Supabase-first) · 단일 진실원천: SYSTEM_TECH.md · 생성: 2026-06-01
+    </div>
+    <div style="text-align:right;">
+      외부 의존성 0 · 단일 HTML 파일<br>
+      file:// 및 GitHub Pages 양쪽에서 렌더 가능
+    </div>
+  </div>
+</footer>
+
+<script>
+  // 작은 vanilla JS: 현재 보이는 섹션을 nav에서 하이라이트
+  (function () {
+    var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+    var map = {};
+    links.forEach(function (a) {
+      var id = a.getAttribute('href').slice(1);
+      var sec = document.getElementById(id);
+      if (sec) map[id] = a;
+    });
+    var sections = Object.keys(map).map(function (id) { return document.getElementById(id); });
+
+    function onScroll() {
+      var pos = window.scrollY + 90;
+      var current = null;
+      for (var i = 0; i < sections.length; i++) {
+        if (sections[i].offsetTop <= pos) current = sections[i].id;
+      }
+      links.forEach(function (a) { a.style.background = ''; a.style.color = ''; });
+      if (current && map[current]) {
+        map[current].style.background = 'rgba(127,208,255,.22)';
+        map[current].style.color = '#fff';
+      }
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+</script>
+
+</body>
+</html>
